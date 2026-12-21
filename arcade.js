@@ -1,6 +1,6 @@
 // Kart coordinates are relative to the rear axle. Project the chassis and
 // wheels separately so the far end swings into view as the driver turns.
-function kart(c,x,y,s,i,r,yaw=.32,lift=0,thrust=false){
+function kart(c,x,y,s,i,r,yaw=.32,lift=0,thrust=false,gear={}){
  c.save()
  c.translate(x,y)
  c.scale(s,s)
@@ -20,17 +20,33 @@ function kart(c,x,y,s,i,r,yaw=.32,lift=0,thrust=false){
  ellipse(0,-13,64,19,'#09163866')
  c.translate(0,-lift)
  c.rotate(.09*yaw)
- const paint=colors[i],dark='#111933',metal=finish(-25,-4,'#ffffff','#62778c','#182840','#8aa3bb')
+ const paint=['', '#ff54b8','#15dbad','#ff991c','#5665ff'][gear.paint]||colors[i],dark='#111933',metal=finish(-25,-4,'#ffffff','#62778c','#182840','#8aa3bb')
  function wheel(a,b,w,h){
+  if(gear.wheels===1||i===3){w*=1.26;h*=1.28;b-=h*.2}
+  if(gear.wheels===2){w*=1.16;ellipse(a,b,w+3,h+2,'#52ffff')}
   ellipse(a,b,w+1,h+1,dark)
   c.beginPath();c.roundRect(a-w,b-h,w*2,2*h,w*.58)
   c.fillStyle=finish(b-h,b+h,'#202537','#596077','#242638','#090d19');c.fill()
   for(let j=-1;j<=1;j++)ellipse(a+j*w*.45,b,w*.055,h*.94,'#0e1426aa')
   const side=Math.sign(a)
   ellipse(a+side*w*.72,b+1,w*.42,h*.89,'#111323')
-  ellipse(a+side*w*.76,b+1,w*.26,h*.62,metal)
+  ellipse(a+side*w*.76,b+1,w*.26,h*.62,gear.wheels===1?"#ffd94a":gear.wheels===2?"#34ffff":metal)
   ellipse(a+side*w*.78,b+1,w*.16,h*.44,paint)
  }
+ if(lift&&gear.wings){
+  for(const side of [-1,1]){
+   c.save();c.scale(side,1)
+   const solar=gear.wings===2
+   const tip=solar?-92:-67
+   poly([[16,-48],[117,tip],[93,-24],[35,-28]],dark)
+   poly([[22,-46],[113,tip+3],[91,-27],[38,-31]],finish(tip,-28,'white',solar?'#ffdb47':'#50faff',solar?'#ff591e':'#325be3'))
+   poly([[39,-44],[106,tip+7],[76,-39]],'#ffffffbd')
+   poly([[96,-33],[118,tip],[115,-44]],paint)
+   c.restore()
+  }
+ }
+ if(i===4)c.scale(.83,1)
+ if(i===5)ellipse(0,-31,65,31,finish(-65,0,'white',paint,dark))
  for(const side of [-1,1])wheel(42*side+68*yaw,-51,11,15)
  poly([[-39+70*yaw,-59],[39+70*yaw,-59],[46,-23],[31,-6],[-31,-6],[-46,-23]],dark)
  poly([[-36+70*yaw,-57],[36+70*yaw,-57],[41,-22],[-41,-22]],paint)
@@ -44,11 +60,18 @@ function kart(c,x,y,s,i,r,yaw=.32,lift=0,thrust=false){
   const a=side*23
   ellipse(a,-25,13,6,dark);ellipse(a,-26,10,4,'#ff233a');ellipse(a,-27,8,1.6,'#ffefb0')
   ellipse(side*16,-12,10,8,metal);ellipse(side*16,-12,7,5,'#0b1123')
-  if(thrust){
-   const h=15+Math.random()*12
-   poly([[side*16-7,-12],[side*16+7,-12],[side*16,h]],'#39d7ff')
+  if(thrust||gear.trail){
+   const h=thrust?15+Math.random()*12:4
+   poly([[side*16-7,-12],[side*16+7,-12],[side*16,h]],exhaust[gear.trail||0])
    ellipse(side*16,-8,5,9,'#fff')
   }
+ }
+ if(i===3){
+  poly([[-36,-21],[36,-21],[36,-14],[-36,-14]],metal)
+  for(const a of [-30,30])ellipse(a,-18,4,4,'#fffba1')
+ }
+ if(i===5)for(const a of [-1,1]){
+  poly([[a*33,-26],[a*58,-74],[a*55,-28]],finish(-74,-26,'white',paint,dark))
  }
  if(i%3!==0){
   const w=i%3===1?45:52
@@ -57,7 +80,8 @@ function kart(c,x,y,s,i,r,yaw=.32,lift=0,thrust=false){
  c.restore()
 }
 
-const items=['Bomb','Gold cap','Shield']
+const exhaust=['#39d7ff','#ff611f','#ed50ff']
+const items=['Bomb','Gold cap','Shield','Magnet','Coin bag','Pulse']
 function course(){
  const objects=[]
  for(let lap=0;lap<2;lap++){
@@ -66,6 +90,8 @@ function course(){
    const z=base+sector*400
    const x=[0,-.45,.44,0][(sector+track)%4]
    for(const lane of [-.64,0,.64])objects.push({kind:'box',x:lane,z:z+90})
+   objects.push({kind:'flight',x:x>0?-.52:.52,z:z+145},
+                {kind:'speed',x:[0,.48,-.48,0][sector],z:z+351})
    objects.push({kind:'ramp',x,z:z+182},{kind:'water',x,z:z+222})
    if(track||sector%2)objects.push({kind:'oil',x:sector%2?-.38:.36,z:z+310})
   }
@@ -90,12 +116,21 @@ function useItem(){
  }else if(r.item==='Gold cap'){
   r.boost=Math.max(3,r.boost);r.v=Math.max(r.v,112)
   flash('Super speed!',1400)
+ }else if(r.item==='Magnet'){
+  r.magnet+=7;flash('Coin magnet!',1150)
+ }else if(r.item==='Coin bag'){
+  r.cash+=8;burst(r.x,r.z,'#ffe246');flash('+8 coins!',1300)
+ }else if(r.item==='Pulse'){
+  for(const b of r.bots)b.stun=1.2
+  r.pulse=.7;flash('Rivals stunned!',310)
  }else{
   r.shield=true;flash('Shield active',900)
  }
  r.item=null
 }
 function arcadeStep(r,dt,previous){
+ r.magnet=Math.max(0,r.magnet-dt)
+ r.pulse=Math.max(0,r.pulse-dt)
  r.air=Math.max(0,r.air-dt)
  r.slow=Math.max(0,r.slow-dt)
  for(const o of r.course){
@@ -105,9 +140,17 @@ function arcadeStep(r,dt,previous){
    if(dx>.235||r.item)continue
    r.item=items[Math.floor(Math.random()*items.length)]
    flash(r.item+' ready',1000);burst(r.x,r.z,'#ffec61')
+  }else if(o.kind==='flight'){
+   if(dx>.29)continue
+   r.air=r.duration=2.65;r.v=Math.max(86,r.v);r.slow=0
+   flash('Take flight!',1050);burst(r.x,r.z,'#48dcff')
+  }else if(o.kind==='speed'){
+   if(dx>.29)continue
+   r.boost=Math.max(r.boost,1.8);r.v=Math.max(r.v,115);r.slow=0
+   flash('Speed boost!',1250);burst(r.x,r.z,'#69ff83')
   }else if(o.kind==='ramp'){
    if(dx>.31)continue
-   r.air=1.1;r.v=Math.max(r.v,64);flash('Air time!',800)
+   r.air=r.duration=1.1;r.v=Math.max(r.v,64);flash('Air time!',800)
   }else{
    if(dx>(o.kind==='water'?.47:.29))continue
    burst(r.x,r.z,o.kind==='water'?'#65edff':'#291f48')
@@ -150,6 +193,12 @@ function drawProp(c,o,x,y,w){
   c.fillStyle=g;c.fillRect(-12,-21,20,20)
   c.lineWidth=1;c.strokeStyle='white';c.strokeRect(-12,-21,20,20)
   c.font='19px Turbo';c.textAlign='center';c.fillStyle='white';c.fillText('?',-2,-4)
+ }else if(o.kind==='speed'||o.kind==='flight'){
+  const blue=o.kind==='flight'
+  face(blue?'#80edff':'#bfff6b',[-30,1],[-22,-19],[22,-19],[30,1])
+  face(blue?'#0756fa':'#009a47',[-27,0],[-20,-18],[20,-18],[27,0])
+  for(const j of [-8,0])face(blue?'#7af8ff':'#83ff56',[-21,j],[0,j-6],[21,j],[19,j-5],[0,j-10],[-19,j-5])
+  for(const j of [-8,0])face('white',[-16,j],[0,j-5],[16,j],[16,j-2],[0,j-8],[-16,j-2])
  }else if(o.kind==='ramp'){
   face('#81223a',[-32,1],[-24,-18],[24,-18],[32,1])
   face('#ffb715',[-32,1],[-24,-21],[24,-21],[32,1])

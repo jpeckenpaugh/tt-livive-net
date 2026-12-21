@@ -11,10 +11,10 @@ const icons={
 const icon=k=>'<svg viewBox="0 0 32 32" aria-hidden="true">'+icons[k]+'</svg>'
 const coin=icon('coin'),star=icon('star'),spacer='<div style="flex:1"></div>'
 const racers=['🦊 Finn','🐼 Pip','🐯 Taz','🐸 Moss']
-const cars=['Comet','Bolt','Viper'],colors=['#fa3535','#0cbfe9','#9b53ee','#fbb024','#10ba8b','#f15ea2']
-const prices=[0,35,80],tracks=['Palm Bay','Pine Ridge','Lava Peak'],tiers=['Bronze','Silver','Gold'],medals=['🥇','🥈','🥉'],levels=['Easy','Normal','Expert'],gates=[0,25,65],limits=[0,15,50]
+const cars=['Comet','Bolt','Viper','Boulder','Dart','Rocket'],colors=['#fa3535','#0cbfe9','#9b53ee','#fbb024','#10ba8b','#f15ea2']
+const prices=[0,35,80,55,65,110],tracks=['Palm Bay','Pine Ridge','Lava Peak'],tiers=['Bronze','Silver','Gold'],medals=['🥇','🥈','🥉'],levels=['Easy','Normal','Expert'],gates=[0,25,65],limits=[0,15,50]
 const key='turbo-tails-v1'
-let p={cash:0,total:0,points:0,owned:[true,false,false],car:0,racer:0,engine:0,grip:0,cups:{},sound:true}
+let p={parts:[],wheels:0,wings:1,paint:0,trail:0,cash:0,total:0,points:0,owned:[true,false,false],car:0,racer:0,engine:0,grip:0,cups:{},sound:true}
 try{Object.assign(p,JSON.parse(localStorage.getItem(key)))}catch{}
 let track=0,level=0,page='home',audio,saveFailed=false
 function save(){try{localStorage.setItem(key,JSON.stringify(p))}catch{saveFailed=true}}
@@ -54,10 +54,46 @@ function upgrade(k){
  if(p[k]>=3||p.cash<cost)return
  p.cash-=cost;p[k]++;show('garage')
 }
+let category='car'
+const catalog={
+ car:['Karts',cars,prices,['Balanced','+5% speed','+8% speed','Off-road truck','+12% steering','+10% speed']],
+ wheels:['Wheels',['Classic','Monster XL','Neon rims'],[0,24,32]],
+ wings:['Wings',['Folded','Sky fins','Solar wings'],[0,0,40]],
+ paint:['Paint',['Factory','Bubblegum','Mint','Sunset','Indigo'],[0,12,12,12,12]],
+ trail:['Exhaust',['Ice','Flame','Plasma'],[0,18,28]]
+}
+function equip(i){
+ if(category==='car')return buy(i)
+ const cost=catalog[category][2][i],id=category+i
+ if(!p.parts.includes(id)){
+  if(p.cash<cost)return
+  p.cash-=cost;p.parts.push(id)
+ }
+ p[category]=i;show('garage')
+}
 function garage(){
- return '<h1>Garage</h1>'+choices(racers.map(r=>'<span class="big">'+r.split(' ')[0]+'</span>'+r.split(' ')[1]),p.racer,'p.racer',()=> '')+
- '<div class="row">'+cars.map((n,i)=>btn('<canvas-preview id="car'+i+'"></canvas-preview>'+n+'<small>'+['Balanced','+5% speed','+8% speed'][i]+'</small>'+(p.owned[i]?(i===p.car?'Selected':'Select'):'<span class=price>Buy '+coin+prices[i]+'</span>'),'buy('+i+')','card '+(i===p.car?'selected':''),!p.owned[i]&&p.cash<prices[i])).join('')+'</div>'+
- '<h2>All-kart upgrades</h2><div class="row">'+['engine','grip'].map((k,i)=>btn(['Speed','Handling'][i]+' '+p[k]+'/3'+(p[k]===3?' MAX':coin+15*(1+p[k])),"upgrade('"+k+"')",'',p[k]===3||p.cash<15*(1+p[k]))).join('')+'</div><br>'+go('setup','Race setup ›','action yellow')
+ const [,names,costs,stats]=catalog[category]
+ const tabs=Object.entries(catalog).map(([id,[title]])=>btn(title,"category='"+id+"';show('garage')",id===category?'selected':'')).join('')
+ const cards=names.map((n,i)=>{
+  const owned=category==='car'?p.owned[i]:!costs[i]||p.parts.includes(category+i)
+  const selected=p[category]===i
+  const label=owned?(selected?'Equipped':'Equip'):'Buy '+coin+costs[i]
+  return btn('<canvas-preview id="car'+i+'"></canvas-preview>'+n+(stats?'<small>'+stats[i]+'</small>':'')+'<span class="price">'+label+'</span>','equip('+i+')','card '+(selected?'selected':''),!owned&&p.cash<costs[i])
+ }).join('')
+ return '<h1>Garage</h1><div class="drivers">'+choices(racers,p.racer,'p.racer',()=> '')+'</div>'+
+ '<div class="tabs">'+tabs+'</div><div class="inventory">'+cards+'</div>'+
+ '<p>'+ (category==='car'?'Choose a kart. Your upgrades apply to every model.':category==='wings'?'Wings open automatically on jumps and flights.':'Cosmetic parts fit every kart.')+'</p>'+
+ '<div class="row">'+['engine','grip'].map((k,i)=>btn(['Speed','Handling'][i]+' '+p[k]+'/3'+(p[k]===3?' MAX':coin+15*(1+p[k])),"upgrade('"+k+"')",'',p[k]===3||p.cash<15*(1+p[k]))).join('')+'</div>'+go('setup','Race setup ›','action yellow')
+}
+function previews(){
+ catalog[category][1].forEach((_,i)=>{
+  const gear={...p,[category]:i}
+  const c=document.createElement('canvas')
+  c.width=340;c.height=180
+  const flying=category==='wings'
+  document.querySelector('#car'+i).append(c)
+  kart(c.getContext('2d'),170,147,flying?1.37:1.46,gear.car,p.racer,.23,flying?6:0,category==='trail',gear)
+ })
 }
 function trophies(){
  return '<h1>Trophy case</h1><p>'+Object.keys(p.cups).length+' / 9 podiums • Best finish per difficulty</p>'+tracks.map((n,i)=>'<div class="panel">'+n+' · '+tiers[i]+'<div class="row">'+levels.map((l,j)=>'<div style="flex:1"><div class="big">'+(medals[p.cups[i+'-'+j]-1]||'<span style="opacity:.22">🏆</span>')+'</div>'+l+'</div>').join('')+'</div></div>').join('')+go('setup','Race now','yellow')
@@ -68,12 +104,9 @@ function show(name){
  if(name==='home'){
  main.innerHTML='<div class="home"><h1 class="logo"><b>TURBO</b> <b>TAILS</b></h1>'+go('setup',icon('flag')+' RACE NOW &nbsp;›','yellow')+'<div class="row">'+go('garage',icon('car')+' Garage')+go('trophies',icon('cup')+' Trophies')+'</div></div>'
  }else{
- let html=({setup,garage,trophies,results,help:()=>`<h1>How to play</h1><div class="panel"><p>Use arrow keys or WASD to drive and brake. On touchscreens, hold the on-screen controls.</p><p>Press Space for a boost. It recharges in 6 seconds. Press P or Esc to pause.</p><p>Drive through ? boxes. Press E or tap the item to fire a bomb at the next rival (behind you when leading), use a golden mushroom for super speed, or block one hazard with a shield.</p><p>Take orange ramps to clear water. Water and oil slow you down and cost 2 or 3 race coins. Follow your gold dot on the map.</p><p>Race two laps. Stay on the road and collect coins. Finish to bank them plus up to 15 bonus coins and 100 points for first place.</p><p>Spend coins in the garage. Lifetime earnings unlock tracks and difficulty settings. Your best podium finish for each combination goes in the trophy case.</p></div>`+go('setup','Race now','yellow')})[name]()
+ let html=({setup,garage,trophies,results,help:()=>`<h1>How to play</h1><div class="panel"><p>Use arrow keys or WASD to drive and brake. On touchscreens, hold the on-screen controls.</p><p>Press Space for a boost. It recharges in 6 seconds. Press P or Esc to pause.</p><p>Drive through ? boxes. Press E or tap the item to fire a bomb at the next rival (behind you when leading), use a golden mushroom for super speed, or block one hazard with a shield.</p><p>Magnets grab coins in every lane for 7 seconds. Coin bags add 8 coins. Pulse stuns all rivals.</p><p>Blue arrows launch you into flight. Green arrows boost speed. Take orange ramps to clear water. Water and oil slow you down and cost 2 or 3 race coins. Follow your gold dot on the map.</p><p>Race two laps. Stay on the road and collect coins. Finish to bank them plus up to 15 bonus coins and 100 points for first place.</p><p>Spend coins in the garage. Lifetime earnings unlock tracks and difficulty settings. Your best podium finish for each combination goes in the trophy case.</p></div>`+go('setup','Race now','yellow')})[name]()
  main.innerHTML='<div class="overlay"><section>'+html+'</section></div>'
- if(name==='garage')cars.forEach((_,i)=>{
- const c=document.createElement('canvas');c.width=200;c.height=140;c.style.width='min(22vw,130px)'
- document.querySelector('#car'+i).append(c);kart(c.getContext('2d'),100,126,1.25,i,p.racer)
- })
+ if(name==='garage')previews()
  }
  if(saveFailed)main.insertAdjacentHTML('beforeend','<small style="position:fixed;bottom:0;background:#123">Storage unavailable • progress lasts this session only</small>')
  window.scrollTo(0,0)
@@ -84,7 +117,7 @@ function start(){
  cancelAnimationFrame(frameId)
  page='race';header.style.display='none';canvas.style.display='block'
  keys={};paused=false
- race={time:-3,z:0,x:0,v:0,cash:0,cool:0,boost:0,place:6,air:0,slow:0,turn:0,course:course(),bits:[],bombs:[],
+ race={time:-3,z:0,x:0,v:0,cash:0,cool:0,boost:0,place:6,magnet:0,pulse:0,duration:1.1,air:0,slow:0,turn:0,course:course(),bits:[],bombs:[],
  bots:Array.from({length:5},(_,i)=>({z:8+i*6,x:.68*Math.sin((8+i*6)/125+i*4),i})),
  coins:Array.from({length:78},(_,i)=>({z:60+i*40,x:.58*Math.sin(Math.floor(i/3)*2.3+track)}))}
  hud();tone();last=performance.now();frameId=requestAnimationFrame(frame)
@@ -132,9 +165,9 @@ function update(dt){
  if(keys[' ']&&!r.cool){r.cool=6;r.boost=1.35;tone(1100,.3)}
  r.turn+=(steer*.34-r.turn)*Math.min(dt*9,1)
  const off=(!r.air&&Math.abs(r.x)>.95)||r.slow
- const top=76*(1+[0,.05,.08][p.car]+.035*p.engine)*(off?.48:1)*(r.boost?1.46:1)
+ const top=76*(1+[0,.05,.08,0,0,.10][p.car]+.035*p.engine)*(off?(p.car===3&&!r.slow?.82:.48):1)*(r.boost?1.46:1)
  r.v=clamp(r.v+dt*(brake?-70:gas||r.boost?36:-20),0,Math.max(top,r.v-dt*55))
- r.x=clamp(r.x+dt*(steer*(1.48+p.grip*.13)*Math.min(1,r.v/30)-bend(r.z)*.86*(r.v/76)**2),-1.34,1.34)
+ r.x=clamp(r.x+dt*(steer*(1.48+p.grip*.13)*(p.car===4?1.12:1)*Math.min(1,r.v/30)-bend(r.z)*.86*(r.v/76)**2),-1.34,1.34)
  const previous=r.z
  r.z+=dt*r.v
  for(const b of r.bots){
@@ -144,7 +177,7 @@ function update(dt){
  }
  arcadeStep(r,dt,previous)
  r.place=1+r.bots.filter(b=>b.z>r.z).length
- for(const c of r.coins)if(!c.taken&&Math.abs(c.z-r.z)<4&&Math.abs(c.x-r.x)<.23){
+ for(const c of r.coins)if(!c.taken&&Math.abs(c.z-r.z)<4&&(r.magnet||Math.abs(c.x-r.x)<.23)){
  c.taken=true;r.cash++;tone(1250)
  }
  if(r.z>=finish){
@@ -216,7 +249,9 @@ function draw(){
  if(!o.taken&&d>=0&&d<410)objects.push({...o,d})
  }
  for(const o of objects.sort((a,b)=>b.d-a.d)){
- const {x,y,w}=line[o.d],left=x+w*o.x
+ const {x,y,w}=line[o.d]
+ const pull=r.magnet&&!o.kind&&!o.tree&&!o.target&&o.i===undefined?Math.max(0,1-o.d/62):0
+ const left=x+w*(o.x+(r.x-o.x)*pull)
  if(o.kind||o.target)drawProp(c,o,left,y,w)
  else if(o.tree){
  c.font=w*.69+'px sans-serif';c.textAlign='center';c.fillText(['🌴','🌲','🪨'][track],left,y)
@@ -229,10 +264,28 @@ function draw(){
  rect(left-w*.009,y-w*.158,w*.018,w*.066,'#fff793')
  }
  }
- const lift=4*r.air*(1.1-r.air)/1.21*77
+ const flying=r.air>0&&r.duration>2
+ const lift=Math.sin(Math.PI*r.air/r.duration)*(flying?135:77)
  const py=H*.86
  if(r.shield)circle(W/2,py-(lift+44)*unit/330,unit*.22,'#60f8ff88')
- kart(c,W/2,py,unit/330,p.car,p.racer,r.turn,lift,r.boost)
+ if(r.pulse){
+  c.beginPath();c.arc(W/2,py,unit*(.8-r.pulse),0,Math.PI*2)
+  c.lineWidth=6;c.strokeStyle='#ff9dfa';c.stroke()
+ }
+ if(flying){
+  for(const side of [-1,1]){
+   const a=W/2+side*unit*.27
+   const y=py-unit*(lift+40)/330
+   c.beginPath();c.moveTo(a,y);c.lineTo(a+side*unit*.09,y+unit*.21)
+   c.strokeStyle='#adfaffbb';c.lineWidth=4;c.stroke()
+  }
+ }
+ kart(c,W/2,py,unit/330,p.car,p.racer,r.turn,lift,r.boost,p)
+ if(r.magnet||flying){
+  c.font='18px Turbo';c.fillStyle='white';c.textAlign='center'
+  const label=[flying?'Flight '+r.air.toFixed(1)+'s':'',r.magnet?'Magnet '+Math.ceil(r.magnet)+'s':''].filter(Boolean).join(' • ')
+  rect(W/2-92,H*.15-20,184,28,'#102046cc');c.fillStyle='white';c.fillText(label,W/2,H*.15)
+ }
  for(const v of r.bits){
   const a=line[clamp(Math.round(v.z-r.z),0,410)]
   circle(a.x+(v.x+v.age*v.dx)*a.w,a.y-(.08+v.dy*v.age-v.age**2)*a.w,a.w*.014,v.color)
@@ -243,7 +296,7 @@ function draw(){
  if(button.dataset.slot!==String(r.item)){
   button.dataset.slot=String(r.item)
   const cap='<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#fff5c4" stroke="#321940" stroke-width="2" d="M12 13h8l4 12Q16 32 8 25z"/><path fill="#ffaa00" stroke="#321940" stroke-width="2" d="M2 18C2-3 30-3 30 18Q16 23 2 18Z"/><path fill="#fffcd7" d="M16 4l2 6 5 1-5 2-2 5-2-5-5-2 5-1z"/></svg>'
-  button.innerHTML=(r.item?['💣 Bomb',cap+' Gold cap','🛡 Shield'][items.indexOf(r.item)]:'?  Item')+'  [E]'
+  button.innerHTML=(r.item?['💣 Bomb',cap+' Gold cap','🛡 Shield','🧲 Magnet','💰 Coin bag','⚡ Pulse'][items.indexOf(r.item)]:'?  Item')+'  [E]'
  }
  button.classList.toggle('yellow',!!r.item)
  if(r.until>r.time){
