@@ -69,3 +69,6 @@ section h2{margin-top:16px}
 canvas-preview canvas{max-width:100px}
 section .row{margin:12px auto}
 }
+#item{position:fixed;top:82px;left:3%;font:20px Turbo;padding:10px 15px}
+#item:disabled{background:#101d40;color:white;box-shadow:none}
+@media(max-width:620px),(max-height:500px){#item{top:68px;font-size:15px;padding:7px 10px}}

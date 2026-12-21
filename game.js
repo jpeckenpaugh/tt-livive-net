@@ -68,7 +68,7 @@ function show(name){
  if(name==='home'){
  main.innerHTML='<div class="home"><h1 class="logo"><b>TURBO</b> <b>TAILS</b></h1>'+go('setup',icon('flag')+' RACE NOW &nbsp;›','yellow')+'<div class="row">'+go('garage',icon('car')+' Garage')+go('trophies',icon('cup')+' Trophies')+'</div></div>'
  }else{
- let html=({setup,garage,trophies,results,help:()=>`<h1>How to play</h1><div class="panel"><p>Use arrow keys or WASD to drive and brake. On touchscreens, hold the on-screen controls.</p><p>Press Space for a boost. It recharges in 6 seconds. Press P or Esc to pause.</p><p>Race two laps. Stay on the road and collect coins. Finish to bank them plus up to 15 bonus coins and 100 points for first place.</p><p>Spend coins in the garage. Lifetime earnings unlock tracks and difficulty settings. Your best podium finish for each combination goes in the trophy case.</p></div>`+go('setup','Race now','yellow')})[name]()
+ let html=({setup,garage,trophies,results,help:()=>`<h1>How to play</h1><div class="panel"><p>Use arrow keys or WASD to drive and brake. On touchscreens, hold the on-screen controls.</p><p>Press Space for a boost. It recharges in 6 seconds. Press P or Esc to pause.</p><p>Drive through ? boxes. Press E or tap the item to fire a bomb at the next rival (behind you when leading), use a golden mushroom for super speed, or block one hazard with a shield.</p><p>Take orange ramps to clear water. Water and oil slow you down and cost 2 or 3 race coins. Follow your gold dot on the map.</p><p>Race two laps. Stay on the road and collect coins. Finish to bank them plus up to 15 bonus coins and 100 points for first place.</p><p>Spend coins in the garage. Lifetime earnings unlock tracks and difficulty settings. Your best podium finish for each combination goes in the trophy case.</p></div>`+go('setup','Race now','yellow')})[name]()
  main.innerHTML='<div class="overlay"><section>'+html+'</section></div>'
  if(name==='garage')cars.forEach((_,i)=>{
  const c=document.createElement('canvas');c.width=200;c.height=140;c.style.width='min(22vw,130px)'
@@ -78,45 +78,19 @@ function show(name){
  if(saveFailed)main.insertAdjacentHTML('beforeend','<small style="position:fixed;bottom:0;background:#123">Storage unavailable • progress lasts this session only</small>')
  window.scrollTo(0,0)
 }
-function kart(c,x,y,s,i,r){
- c.save();c.translate(x,y);c.scale(s,s)
- function box(x,y,w,h,color,r=5){
- c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()
- }
- box(-60,-12,120,18,'#10152a66',9)
- for(const side of [-1,1]){
- const a=side*43
- box(a-13,-39,26,39,'#101728')
- box(a-10,-36,20,22,'#35405a')
- for(let j=0;j<3;j++)box(a-11,-32+j*9,22,3,'#192034')
- }
- box(-39,-47,78,44,'#151831',13)
- box(-38,-48,76,32,colors[i],10)
- box(-29,-52,58,10,'#102245')
- c.textAlign='center';c.font='54px sans-serif';c.fillText(racers[r].split(' ')[0],0,-45)
- if(i===2||i===1){
- box(-48,-48,96,i===1?6:11,i===1?'white':'#202040')
- }
- box(-7,-42,14,24,'white')
- for(const side of [-1,1]){
- box(side*24-10,-34,20,11,'#920e25');box(side*24-8,-33,16,6,'#ffeb82')
- box(side*18-9,-16,18,14,'#acbad4');box(side*18-6,-14,12,10,'#15182c')
- }
- c.restore()
-}
 let race,keys={},last,frameId,paused,W,H
 const lapLength=1600,finish=2*lapLength
 function start(){
  cancelAnimationFrame(frameId)
  page='race';header.style.display='none';canvas.style.display='block'
  keys={};paused=false
- race={time:-3,z:0,x:0,v:0,cash:0,cool:0,boost:0,place:6,
+ race={time:-3,z:0,x:0,v:0,cash:0,cool:0,boost:0,place:6,air:0,slow:0,turn:0,course:course(),bits:[],bombs:[],
  bots:Array.from({length:5},(_,i)=>({z:8+i*6,x:.68*Math.sin((8+i*6)/125+i*4),i})),
  coins:Array.from({length:78},(_,i)=>({z:60+i*40,x:.58*Math.sin(Math.floor(i/3)*2.3+track)}))}
  hud();tone();last=performance.now();frameId=requestAnimationFrame(frame)
 }
 function hud(){
- main.innerHTML='<div class="hud"><span class="chip" id="rank"></span><span class="chip" id="lap"></span><span class="chip" id="money"></span>'+spacer+btn('Ⅱ','pauseRace()','round',false,'Pause')+'</div><div class="center"></div><div class="pad">'+['◀','▶','⚡','▼','▲'].map((v,i)=>'<button data-drive="'+['a','d',' ','s','w'][i]+'" style="'+(i===2?'margin-left:auto':'')+'">'+v+'</button>').join('')+'</div>'
+ main.innerHTML='<div class="hud"><span class="chip" id="rank"></span><span class="chip" id="lap"></span><span class="chip" id="money"></span>'+spacer+btn('Ⅱ','pauseRace()','round',false,'Pause')+'</div><button id="item" onclick="useItem()"></button><div class="center"></div><div class="pad">'+['◀','▶','⚡','▼','▲'].map((v,i)=>'<button data-drive="'+['a','d',' ','s','w'][i]+'" style="'+(i===2?'margin-left:auto':'')+'">'+v+'</button>').join('')+'</div>'
  document.querySelectorAll('[data-drive]').forEach(b=>{
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.drive]=true}
  b.onlostpointercapture=b.onpointercancel=()=>keys[b.dataset.drive]=false
@@ -135,6 +109,7 @@ window.onkeydown=e=>{
  if(page!=='race')return
  const k=e.key.toLowerCase()
  if((k==='escape'||k==='p')&&!e.repeat)pauseRace()
+ if(k==='e'&&!e.repeat)useItem()
  if(k===' '||k.startsWith('arrow'))e.preventDefault()
  keys[k]=true
 }
@@ -155,15 +130,19 @@ function update(dt){
  const steer=Number(!!(keys.d||keys.arrowright))-Number(!!(keys.a||keys.arrowleft))
  r.cool=Math.max(0,r.cool-dt);r.boost=Math.max(0,r.boost-dt)
  if(keys[' ']&&!r.cool){r.cool=6;r.boost=1.35;tone(1100,.3)}
- const off=Math.abs(r.x)>.95
+ r.turn+=(steer*.34-r.turn)*Math.min(dt*9,1)
+ const off=(!r.air&&Math.abs(r.x)>.95)||r.slow
  const top=76*(1+[0,.05,.08][p.car]+.035*p.engine)*(off?.48:1)*(r.boost?1.46:1)
  r.v=clamp(r.v+dt*(brake?-70:gas||r.boost?36:-20),0,Math.max(top,r.v-dt*55))
  r.x=clamp(r.x+dt*(steer*(1.48+p.grip*.13)*Math.min(1,r.v/30)-bend(r.z)*.86*(r.v/76)**2),-1.34,1.34)
+ const previous=r.z
  r.z+=dt*r.v
  for(const b of r.bots){
- b.z+=dt*(54+level*7+b.i*1.75+2*Math.sin(b.z/80+b.i))*Math.min(1,r.time*.5)
+ b.stun=Math.max(0,(b.stun||0)-dt)
+ b.z+=dt*(b.stun?.12:1)*(54+level*7+b.i*1.75+2*Math.sin(b.z/80+b.i))*Math.min(1,r.time*.5)
  b.x=.68*Math.sin(b.z/125+b.i*4)
  }
+ arcadeStep(r,dt,previous)
  r.place=1+r.bots.filter(b=>b.z>r.z).length
  for(const c of r.coins)if(!c.taken&&Math.abs(c.z-r.z)<4&&Math.abs(c.x-r.x)<.23){
  c.taken=true;r.cash++;tone(1250)
@@ -232,22 +211,46 @@ function draw(){
  stripe(near,line[0],-1.65,1.65,['#8ad346','#53963f','#733543'][track])
  stripe(near,line[0],-1.09,1.09,'white')
  stripe(near,line[0],-1,1,'#525973')
- for(const o of [...r.coins,...r.bots]){
+ for(const o of [...r.coins,...r.bots,...r.course,...r.bombs]){
  const d=Math.round(o.z-r.z)
  if(!o.taken&&d>=0&&d<410)objects.push({...o,d})
  }
  for(const o of objects.sort((a,b)=>b.d-a.d)){
  const {x,y,w}=line[o.d],left=x+w*o.x
- if(o.tree){
+ if(o.kind||o.target)drawProp(c,o,left,y,w)
+ else if(o.tree){
  c.font=w*.69+'px sans-serif';c.textAlign='center';c.fillText(['🌴','🌲','🪨'][track],left,y)
- }else if(o.i!==undefined)kart(c,left,y,w/420,(o.i+p.car+1)%6,(o.i+p.racer+1)%4)
+ }else if(o.i!==undefined){
+  kart(c,left,y,w/420,(o.i+p.car+1)%6,(o.i+p.racer+1)%4,o.stun?Math.sin(o.stun*22)*.6:.18*Math.cos(o.z/125+o.i*4))
+  if(o.stun){c.font=w*.09+'px sans-serif';c.fillText('💥',left,y-w*.23)}
+ }
  else{
  circle(left,y-w*.12,w*.067,'#db7912');circle(left,y-w*.126,w*.061,'#fff26a');circle(left,y-w*.126,w*.047,'#ffb813')
  rect(left-w*.009,y-w*.158,w*.018,w*.066,'#fff793')
  }
  }
- if(r.boost)for(let i of [-1,1])circle(W/2+i*unit*.055,H*.87,unit*.04,'#69faff')
- kart(c,W/2,H*.86,unit/330,p.car,p.racer)
+ const lift=4*r.air*(1.1-r.air)/1.21*77
+ const py=H*.86
+ if(r.shield)circle(W/2,py-(lift+44)*unit/330,unit*.22,'#60f8ff88')
+ kart(c,W/2,py,unit/330,p.car,p.racer,r.turn,lift,r.boost)
+ for(const v of r.bits){
+  const a=line[clamp(Math.round(v.z-r.z),0,410)]
+  circle(a.x+(v.x+v.age*v.dx)*a.w,a.y-(.08+v.dy*v.age-v.age**2)*a.w,a.w*.014,v.color)
+ }
+ minimap(c,r)
+ const button=document.querySelector('#item')
+ button.disabled=!r.item
+ if(button.dataset.slot!==String(r.item)){
+  button.dataset.slot=String(r.item)
+  const cap='<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#fff5c4" stroke="#321940" stroke-width="2" d="M12 13h8l4 12Q16 32 8 25z"/><path fill="#ffaa00" stroke="#321940" stroke-width="2" d="M2 18C2-3 30-3 30 18Q16 23 2 18Z"/><path fill="#fffcd7" d="M16 4l2 6 5 1-5 2-2 5-2-5-5-2 5-1z"/></svg>'
+  button.innerHTML=(r.item?['💣 Bomb',cap+' Gold cap','🛡 Shield'][items.indexOf(r.item)]:'?  Item')+'  [E]'
+ }
+ button.classList.toggle('yellow',!!r.item)
+ if(r.until>r.time){
+  c.textAlign='center';c.font='26px Turbo';c.fillStyle='#102046'
+  c.fillText(r.message,W/2,H*.29+2);c.fillStyle='#fff'
+  c.fillText(r.message,W/2,H*.29)
+ }
  c.textAlign='center';c.font='21px Turbo';c.fillStyle='white'
  c.shadowColor='#081737';c.shadowBlur=5
  c.fillText(Math.round(r.v*2)+' km/h   •   '+(r.cool?'Boost '+Math.ceil(r.cool)+'s':'⚡ Boost ready'),W/2,H*.955)
