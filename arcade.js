@@ -1,6 +1,6 @@
 // Kart coordinates are relative to the rear axle. Project the chassis and
 // wheels separately so the far end swings into view as the driver turns.
-function kart(c,x,y,s,i,r,yaw=.32,lift=0,thrust=false,gear={}){
+function kart(c,x,y,s,i,r,yaw=.32,lift=0,thrust=false,gear={},portrait=false){
  c.save()
  c.translate(x,y)
  c.scale(s,s)
@@ -17,6 +17,7 @@ function kart(c,x,y,s,i,r,yaw=.32,lift=0,thrust=false,gear={}){
   tones.forEach((v,j)=>g.addColorStop(j/(tones.length-1),v))
   return g
  }
+ if(gear.glow)ellipse(0,-9,71,20,gear.glow===1?'#31fffc':'#dc45ff')
  ellipse(0,-13,64,19,'#09163866')
  c.translate(0,-lift)
  c.rotate(.09*yaw)
@@ -51,7 +52,63 @@ function kart(c,x,y,s,i,r,yaw=.32,lift=0,thrust=false,gear={}){
  poly([[-39+70*yaw,-59],[39+70*yaw,-59],[46,-23],[31,-6],[-31,-6],[-46,-23]],dark)
  poly([[-36+70*yaw,-57],[36+70*yaw,-57],[41,-22],[-41,-22]],paint)
  ellipse(38*yaw,-49,31,15,dark)
- c.textAlign='center';c.font='49px sans-serif';c.fillText(racers[r].split(' ')[0],38*yaw,-46)
+ if(portrait){
+  c.textAlign='center';c.font='49px sans-serif';c.fillText(racers[r].split(' ')[0],38*yaw,-46)
+ }else{
+  // Rear silhouettes follow the seat, with a slight lean into the turn.
+  c.save()
+  c.translate(38*yaw,-66)
+  c.rotate(.18*yaw)
+  const fox=r===0||r===5,tiger=r===2,frog=r===3
+  const fur=finish(-20,19,...[
+   ['#ffcc53','#ff821c','#b73b0b'],
+   ['#ffffff','#f1f4ff','#9caeca'],
+   ['#ffdd65','#ffa21e','#da540d'],
+   ['#ccfa5c','#6bd138','#20834b'],['#f5ba7c','#a6592a','#6b3020'],['#eef6ff','#899db7','#39486c']
+  ][r])
+  for(const side of [-1,1]){
+   c.save();c.scale(side,1)
+   if(fox){
+    poly([[5,-13],[24,-32],[23,1]],dark)
+    poly([[8,-12],[22,-26],[21,0]],fur)
+    poly([[15,-20],[24,-32],[23,-17]],'#452337')
+   }else{
+    ellipse(17,-14,10,11,dark)
+    ellipse(17,-14,8.5,9.5,frog?fur:finish(-24,-6,'#4a5062',dark))
+    if(tiger)ellipse(18,-16,4,4,'#fff1c7')
+   }
+   c.restore()
+  }
+  const h=frog?15:19
+  ellipse(0,0,26,h+1.5,dark)
+  ellipse(0,0,24.5,h,fur)
+  if(fox){
+   for(const side of [-1,1]){
+    c.save();c.scale(side,1)
+    poly([[7,17],[27,10],[23,8],[29,4],[20,1]],'#fff2cb')
+    c.restore()
+   }
+   // Goggle strap and rear buckle.
+   poly([[-24,-9],[0,-6],[24,-9],[25,-3],[0,1],[-25,-3]],'#103556')
+   c.fillStyle='#35dfe1';c.fillRect(-5,-6,10,6)
+   c.fillStyle=dark;c.fillRect(-3,-5,6,4)
+  }
+  if(tiger){
+   for(const a of [-12,0,12]){
+    const top=a?-16:-19
+    poly([[a-4,top+1],[a,top],[a+4,top+1],[a*.7,a?-5:1]],dark)
+   }
+   for(const d of [-1,1])poly([[24*d,-4],[13*d,3],[24*d,1]],dark)
+  }
+  if(frog){
+   ellipse(-9,-4,5,3,'#55b536')
+   ellipse(-2,2,3,2,'#49ae36')
+   ellipse(12,-7,3,2,'#84d93c')
+  }
+  ellipse(0,17,18,4,dark)
+  ellipse(0,16,17,3,['#ff4134','#32c7ed','#f84439','#ffda46','#ffe469','#984aff'][r])
+  c.restore()
+ }
  for(const side of [-1,1])wheel(45*side,-21,16,21)
  poly([[-40,-32],[-31+26*yaw,-48],[31+26*yaw,-48],[40,-32],[33,-10],[-33,-10]],finish(-48,-10,'#fff',paint,paint,'#230f32'))
  poly([[-40,-32],[40,-32],[33,-9],[-33,-9]],finish(-32,-9,paint,'#30122f','#121524'))
@@ -73,15 +130,18 @@ function kart(c,x,y,s,i,r,yaw=.32,lift=0,thrust=false,gear={}){
  if(i===5)for(const a of [-1,1]){
   poly([[a*33,-26],[a*58,-74],[a*55,-28]],finish(-74,-26,'white',paint,dark))
  }
- if(i%3!==0){
-  const w=i%3===1?45:52
+ if(i%3!==0||gear.spoiler){
+  const w=gear.spoiler?50+gear.spoiler*6:i%3===1?45:52
   poly([[-w,-39],[-w+6,-47],[w-6,-47],[w,-39],[w,-35],[-w,-35]],finish(-47,-35,'white',paint,dark))
+ }
+ if(gear.decal){
+  c.font='16px sans-serif';c.textAlign='center';c.fillText(['','⚡','❤️','⭐'][gear.decal],0,-19)
  }
  c.restore()
 }
 
 const exhaust=['#39d7ff','#ff611f','#ed50ff']
-const items=['Bomb','Gold cap','Shield','Magnet','Coin bag','Pulse']
+const items=['Bomb','Gold cap','Shield','Magnet','Coin bag','Pulse','Giant','Mini']
 function course(){
  const objects=[]
  for(let lap=0;lap<2;lap++){
@@ -93,7 +153,7 @@ function course(){
    objects.push({kind:'flight',x:x>0?-.52:.52,z:z+145},
                 {kind:'speed',x:[0,.48,-.48,0][sector],z:z+351})
    objects.push({kind:'ramp',x,z:z+182},{kind:'water',x,z:z+222})
-   if(track||sector%2)objects.push({kind:'oil',x:sector%2?-.38:.36,z:z+310})
+   if(track||sector%2)objects.push({kind:circuits[track].hazard||'oil',x:sector%2?-.38:.36,z:z+310})
   }
  }
  return objects
@@ -107,6 +167,7 @@ function burst(x,z,color){
 function useItem(){
  const r=race
  if(page!=='race'||paused||!r.item)return
+ if(!r.bots.length&&['Bomb','Pulse'].includes(r.item))r.item='Magnet'
  if(r.item==='Bomb'){
   let target=r.bots.filter(b=>b.z>=r.z&&b.z<finish).sort((a,b)=>a.z-b.z)[0]
   const backwards=!target
@@ -116,12 +177,18 @@ function useItem(){
  }else if(r.item==='Gold cap'){
   r.boost=Math.max(3,r.boost);r.v=Math.max(r.v,112)
   flash('Super speed!',1400)
+ }else if(r.item==='Giant'||r.item==='Mini'){
+  const giant=r.item==='Giant'
+  r.size=giant?1.65:.56;r.sizeTime=7
+  if(giant){r.ice=0;r.slow=0}
+  burst(r.x,r.z,giant?'#ff6656':'#57e1ff')
+  flash(giant?'Giant! Armored':'Mini! Nimble',giant?330:1350)
  }else if(r.item==='Magnet'){
   r.magnet+=7;flash('Coin magnet!',1150)
  }else if(r.item==='Coin bag'){
   r.cash+=8;burst(r.x,r.z,'#ffe246');flash('+8 coins!',1300)
  }else if(r.item==='Pulse'){
-  for(const b of r.bots)b.stun=1.2
+  for(const b of r.bots){if(b.shield)b.shield=0;else b.stun=1.2}
   r.pulse=.7;flash('Rivals stunned!',310)
  }else{
   r.shield=true;flash('Shield active',900)
@@ -136,6 +203,7 @@ function arcadeStep(r,dt,previous){
  for(const o of r.course){
   if(o.z<=previous||o.z>r.z||r.air)continue
   const dx=Math.abs(o.x-r.x)
+  if(o.kind==='gate'||o.kind==='tunnel'){shortcut(r,o,dx);continue}
   if(o.kind==='box'){
    if(dx>.235||r.item)continue
    r.item=items[Math.floor(Math.random()*items.length)]
@@ -150,11 +218,16 @@ function arcadeStep(r,dt,previous){
    flash('Speed boost!',1250);burst(r.x,r.z,'#69ff83')
   }else if(o.kind==='ramp'){
    if(dx>.31)continue
-   r.air=r.duration=1.1;r.v=Math.max(r.v,64);flash('Air time!',800)
+   r.air=r.duration=p.suspension===2?1.55:1.1;r.v=Math.max(r.v,64);flash('Air time!',800)
   }else{
-   if(dx>(o.kind==='water'?.47:.29))continue
+   if(dx>(o.kind==='water'?.47:.29)*(r.size<1?.65:1))continue
    burst(r.x,r.z,o.kind==='water'?'#65edff':'#291f48')
-   if(r.shield){r.shield=false;flash('Blocked!',720);continue}
+   if(r.shield||r.armor||r.size>1){if(!r.armor&&r.size<=1)r.shield=false;flash('Blocked!',720);continue}
+   r.lives--
+   if(o.kind==='rock'){r.v*=.3;r.slow=1;flash('Rockfall!',160);continue}
+   if(o.kind==='ice'){r.ice=1.65;flash('Ice! Reduced grip',230);continue}
+   if(o.kind==='sand'){r.slow=1.4;r.v*=.55;flash('Deep sand!',170);continue}
+   if(o.kind==='zap'){r.boost=0;r.cool=6;r.v*=.6;flash('Boost drained!',290);continue}
    const loss=Math.min(r.cash,o.kind==='water'?2:3)
    r.cash-=loss;r.v*=.48;r.slow=.65
    flash((o.kind==='water'?'Splash!':'Oil slick!')+(loss?' −'+loss+' coins':''),125)
@@ -165,7 +238,9 @@ function arcadeStep(r,dt,previous){
   const t=b.target
   b.x+=(t.x-b.x)*Math.min(1,dt*7)
   if(b.backwards?b.z<=t.z:b.z>=t.z){
-   b.hit=true;t.stun=1.65;burst(t.x,t.z,'#ff9930');flash('Direct hit!',150)
+   b.hit=true
+   if(t.shield){t.shield=0;flash('Rival blocked!',280);continue}
+   t.stun=1.65;burst(t.x,t.z,'#ff9930');flash('Direct hit!',150)
   }
  }
  r.bombs=r.bombs.filter(b=>!b.hit)
@@ -183,7 +258,14 @@ function drawProp(c,o,x,y,w){
  function oval(a,b,u,v,color){
   c.beginPath();c.ellipse(a,b,u,v,0,0,Math.PI*2);c.fillStyle=color;c.fill()
  }
- if(o.kind==='box'){
+ if(o.kind==='gate'||o.kind==='tunnel'||o.kind==='rock'){
+  if(o.kind==='rock'){c.font='34px sans-serif';c.textAlign='center';c.fillText('🪨',0,0);c.restore();return}
+  const gate=o.kind==='gate'
+  c.fillStyle=gate?'#fa5129':'#41f4fb';c.fillRect(-20,-32,40,32)
+  c.fillStyle='#121537';c.fillRect(-17,-29,34,29)
+  if(gate)for(let j=-16;j<16;j+=8)face('#ffad22',[j,0],[j+4,0],[j+8,-10],[j+4,-10])
+  c.font='16px sans-serif';c.textAlign='center';c.fillText(gate?'⚡':'🌀',0,-10)
+ }else if(o.kind==='box'){
   oval(0,0,13,3,'#11152b66')
   c.translate(0,Math.sin(race.time*4+o.x)*2-3);c.rotate(.1)
   face('#82fbff',[-12,-21],[-5,-27],[13,-27],[8,-21])
@@ -204,6 +286,10 @@ function drawProp(c,o,x,y,w){
   face('#ffb715',[-32,1],[-24,-21],[24,-21],[32,1])
   face('#ff521b',[-28,1],[-21,-21],[21,-21],[28,1])
   for(const j of [-9,-1])face('#fff6b1',[-18,j],[0,j-9],[18,j],[18,j-4],[0,j-12],[-18,j-4])
+ }else if(['ice','sand','zap'].includes(o.kind)){
+  const [edge,fill,mark]={ice:['#faffff','#65daff','❄️'],sand:['#ffe492','#d88025','🏜️'],zap:['#68ffff','#9b1cc4','⚡']}[o.kind]
+  oval(0,0,29,10,edge);oval(0,0,26,8,fill)
+  c.textAlign='center';c.font='18px sans-serif';c.fillText(mark,0,2)
  }else if(o.kind){
   const water=o.kind==='water',u=water?47:29
   oval(0,0,u,10,water?'#bafaff':'#14152d')
